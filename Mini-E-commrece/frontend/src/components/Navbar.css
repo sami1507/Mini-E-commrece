@@ -130,7 +130,10 @@
   height: 32px;
   border-radius: 50%;
   border: 2px solid var(--white);
-  object-fit: cover;
+  display: grid;
+  place-items: center;
+  color: var(--white);
+  font-weight: 600;
 }
 
 .user-name {

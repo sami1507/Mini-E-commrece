@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import axios from '../api';
 import ProductCard from '../components/ProductCard';
 import { FiFilter, FiX } from 'react-icons/fi';
 import './Products.css';
@@ -22,21 +22,23 @@ const Products = () => {
     fetchCategories();
   }, []);
 
-  useEffect(() => {
-    fetchProducts();
-  }, [filters]);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const fetchCategories = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/products/categories');
+      const response = await axios.get('/api/products/categories');
       setCategories(response.data.categories);
     } catch (error) {
       console.error('Error fetching categories:', error);
     }
   };
 
-  const fetchProducts = async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
     setLoading(true);
+    setFailed(false);
     try {
       const params = new URLSearchParams();
       if (filters.category) params.append('category', filters.category);
@@ -44,14 +46,18 @@ const Products = () => {
       if (filters.sort) params.append('sort', filters.sort);
       if (filters.featured) params.append('featured', filters.featured);
 
-      const response = await axios.get(`http://localhost:5000/api/products?${params}`);
+      const response = await axios.get(`/api/products?${params}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setProducts(response.data.products);
     } catch (error) {
-      console.error('Error fetching products:', error);
+      if (!controller.signal.aborted) setFailed(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+    }
+    load();
+    return () => controller.abort();
+  }, [filters, retry]);
 
   const handleFilterChange = (key, value) => {
     const newFilters = { ...filters, [key]: value };
@@ -178,6 +184,8 @@ const Products = () => {
               <div className="loading-container">
                 <div className="spinner"></div>
               </div>
+            ) : failed ? (
+              <div role="alert">Could not load products. <button className="btn btn-secondary" onClick={() => setRetry(n => n + 1)}>Retry</button></div>
             ) : products.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon">🔍</div>

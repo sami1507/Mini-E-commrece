@@ -20,7 +20,7 @@ A modern, full-stack e-commerce platform built with **React** and **Node.js** fe
 - **JWT-based Authentication** - Secure token-based auth
 - **Password Hashing** - bcryptjs encryption
 - **Protected Routes** - Middleware-based route protection
-- **User Profiles** - Avatar generation and profile management
+- **User Profiles** - Account initials in the navigation bar
 - **Role-based Access** - Admin and user roles
 
 ### 🛒 Shopping Experience
@@ -29,7 +29,7 @@ A modern, full-stack e-commerce platform built with **React** and **Node.js** fe
 - **Smart Search** - Real-time product search
 - **Shopping Cart** - Add, remove, update quantities
 - **Persistent Cart** - LocalStorage cart persistence
-- **Checkout Flow** - Complete order processing
+- **Checkout Flow** - Authenticated order recording with stock checks and retry protection
 
 ### 📦 Product Management
 - **CRUD Operations** - Full product management (Admin)
@@ -123,45 +123,53 @@ windsurf-project-8/
 
 ### Prerequisites
 - **Node.js** (v16 or higher)
-- **MongoDB** (local or Atlas)
+- **MongoDB replica set** with transaction support
 - **npm** or **yarn**
 
 ### 1️⃣ Clone & Install
 
 ```bash
 # Clone the repository
-cd windsurf-project-8
+cd Mini-E-commrece
 
 # Install backend dependencies
 cd backend
-npm install
+npm ci
 
 # Install frontend dependencies
 cd ../frontend
-npm install
+npm ci
 ```
 
 ### 2️⃣ Configure Environment
 
-Create `backend/.env` file (already created):
+Create `backend/.env` file locally and set a unique random JWT signing secret:
 ```env
 PORT=5000
-MONGODB_URI=mongodb://localhost:27017/ecommerce
-JWT_SECRET=your_super_secret_jwt_key_change_this_in_production_2026
+MONGODB_URI=mongodb://127.0.0.1:27017/ecommerce?replicaSet=rs0
+JWT_SECRET=
 NODE_ENV=development
 ```
 
 ### 3️⃣ Start MongoDB
 
 ```bash
-# Make sure MongoDB is running
-# If using local MongoDB:
-mongod
-
-# Or use MongoDB Atlas (cloud)
+# On an empty local development database only
+mongod --replSet rs0 --bind_ip 127.0.0.1
+# In another terminal, once per new local replica set
+mongosh --eval "rs.initiate()"
 ```
 
-### 4️⃣ Seed Database (Optional)
+### Checkout verification and rollback
+
+Use Node 24 and the two committed lock files. Set `REACT_APP_API_URL` to the backend origin before building the frontend with `npm run build`. In production set `FRONTEND_ORIGIN` to the exact HTTPS storefront origin and use `NODE_ENV=production`. Keep secrets in the backend only.
+
+- Run `node --test tests/orders.test.js` in backend with `TEST_MONGODB_URI` set to `mongodb://127.0.0.1:27017/shoptest?directConnection=true` on a disposable replica set. The test creates fixtures and exercises conflicting buyers, retries, stale prices and receipt ownership.
+- Before rollout, back up the database, check existing product prices have cent precision and stock is in whole units. On a staging copy start the API and verify the unique compound index on `orders` for `owner` and `key` before allowing writes. No existing products are rewritten at startup.
+- Register a test buyer, refresh a filled cart and submit. Verify one order via authenticated `GET /api/orders`, one stock decrement and the correct total including 10% tax. Replaying the same key and body must return the same receipt. A conflict must leave the cart intact. No funds are collected.
+- To roll back, suspend checkout, keep orders and stock together, restore the last verified application builds and reconcile receipts before reopening. Never enable the earlier simulated checkout. Restore a backup to an isolated database first if reconciliation is required.
+
+### 4️⃣ Seed Database (Optional, empty test databases only)
 
 ```bash
 # From backend directory
@@ -213,7 +221,7 @@ Navigate to **http://localhost:3000**
 4. **Checkout**
    - Review cart summary
    - Click "Proceed to Checkout"
-   - Complete order (demo mode)
+   - Wait for a receipt ID. A network failure leaves the cart available for retry.
 
 ### For Admins
 

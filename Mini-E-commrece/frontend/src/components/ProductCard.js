@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { FiShoppingCart, FiStar } from 'react-icons/fi';
 import './ProductCard.css';
@@ -13,7 +12,7 @@ const ProductCard = ({ product }) => {
   };
 
   return (
-    <Link to={`/products/${product._id}`} className="product-card fade-in">
+    <article className="product-card fade-in">
       <div className="product-image-container">
         <img src={product.image} alt={product.name} className="product-image" />
         {product.discount > 0 && (
@@ -32,7 +31,7 @@ const ProductCard = ({ product }) => {
         <h3 className="product-name">{product.name}</h3>
 
         <p className="product-description">
-          {product.description.substring(0, 80)}...
+          {product.description}
         </p>
 
         <div className="product-rating">
@@ -52,6 +51,7 @@ const ProductCard = ({ product }) => {
           </div>
 
           <button
+            aria-label={'Add ' + product.name + ' to cart'}
             onClick={handleAddToCart}
             className="add-to-cart-btn"
             disabled={product.stock === 0}
@@ -60,7 +60,7 @@ const ProductCard = ({ product }) => {
           </button>
         </div>
       </div>
-    </Link>
+    </article>
   );
 };
 
