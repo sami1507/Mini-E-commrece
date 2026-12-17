@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import axios from '../api';
 import { FiShoppingBag, FiTrendingUp, FiStar, FiArrowRight } from 'react-icons/fi';
 import ProductCard from '../components/ProductCard';
 import './Home.css';
@@ -15,7 +15,7 @@ const Home = () => {
 
   const fetchFeaturedProducts = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/products?featured=true&limit=6');
+      const response = await axios.get('/api/products?featured=true&limit=6');
       setFeaturedProducts(response.data.products);
     } catch (error) {
       console.error('Error fetching featured products:', error);

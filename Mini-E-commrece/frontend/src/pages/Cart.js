@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import axios from '../api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -8,19 +9,46 @@ import './Cart.css';
 
 const Cart = () => {
   const { cartItems, removeFromCart, updateQuantity, cartTotal, clearCart } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, loading } = useAuth();
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const subtotal = cartItems.reduce((sum, p) => sum + Math.round(p.price * 100) * p.quantity, 0);
+  const tax = Math.round(subtotal / 10);
   const navigate = useNavigate();
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
+    if (sending.current) return;
     if (!isAuthenticated) {
       toast.info('Please login to checkout');
       navigate('/login');
       return;
     }
 
-    toast.success('Order placed successfully! 🎉');
-    clearCart();
-    navigate('/');
+    sending.current = true;
+    setBusy(true);
+    try {
+      const items = cartItems.map(({ _id: id, quantity }) => ({ id, quantity }));
+      const body = { items, expectedTotalCents: subtotal + tax };
+      const storageKey = 'checkout:' + user.id + ':' + JSON.stringify(body);
+      const key = localStorage.getItem(storageKey) || crypto.randomUUID();
+      localStorage.setItem(storageKey, key);
+      const { data } = await axios.post('/api/orders', body, {
+        headers: { 'Idempotency-Key': key }, timeout: 15000
+      });
+      if (!data.orderId || data.totalCents !== body.expectedTotalCents) throw new Error('Missing receipt');
+      if (JSON.stringify(cartItems) === localStorage.getItem('cart')) {
+        localStorage.setItem('cart', '[]');
+        clearCart();
+        localStorage.removeItem(storageKey);
+      }
+      toast.success('Order recorded: ' + data.orderId);
+      navigate('/');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not confirm your order. Your cart is saved. Retry to check.');
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   };
 
   if (cartItems.length === 0) {
@@ -55,7 +83,7 @@ const Cart = () => {
                 <img src={item.image} alt={item.name} className="cart-item-image" />
 
                 <div className="cart-item-details">
-                  <Link to={`/products/${item._id}`} className="cart-item-name">
+                  <Link to="/products" className="cart-item-name">
                     {item.name}
                   </Link>
                   <div className="cart-item-category badge badge-primary">
@@ -71,7 +99,7 @@ const Cart = () => {
                     <button
                       onClick={() => updateQuantity(item._id, item.quantity - 1)}
                       className="quantity-btn"
-                      disabled={item.quantity <= 1}
+                      aria-label={'Decrease quantity of ' + item.name} disabled={busy || item.quantity <= 1}
                     >
                       <FiMinus />
                     </button>
@@ -79,7 +107,7 @@ const Cart = () => {
                     <button
                       onClick={() => updateQuantity(item._id, item.quantity + 1)}
                       className="quantity-btn"
-                      disabled={item.quantity >= item.stock}
+                      aria-label={'Increase quantity of ' + item.name} disabled={busy || item.quantity >= item.stock}
                     >
                       <FiPlus />
                     </button>
@@ -92,7 +120,7 @@ const Cart = () => {
                   <button
                     onClick={() => removeFromCart(item._id)}
                     className="remove-btn"
-                    title="Remove from cart"
+                    disabled={busy} aria-label={'Remove ' + item.name} title="Remove from cart"
                   >
                     <FiTrash2 />
                   </button>
@@ -116,29 +144,25 @@ const Cart = () => {
 
             <div className="summary-row">
               <span>Tax (10%)</span>
-              <span>${(cartTotal * 0.1).toFixed(2)}</span>
+              <span>${(tax / 100).toFixed(2)}</span>
             </div>
 
             <div className="summary-divider"></div>
 
             <div className="summary-row summary-total">
               <span>Total</span>
-              <span>${(cartTotal * 1.1).toFixed(2)}</span>
+              <span>${((subtotal + tax) / 100).toFixed(2)}</span>
             </div>
 
-            <button onClick={handleCheckout} className="btn btn-primary btn-lg checkout-btn">
-              Proceed to Checkout <FiArrowRight />
+            <button disabled={busy || loading} onClick={handleCheckout} className="btn btn-primary btn-lg checkout-btn">
+              {busy ? 'Submitting…' : 'Place order'} <FiArrowRight />
             </button>
 
             <Link to="/products" className="continue-shopping">
               Continue Shopping
             </Link>
 
-            <div className="payment-methods">
-              <div className="payment-icon">💳</div>
-              <div className="payment-icon">🔒</div>
-              <div className="payment-icon">✓</div>
-            </div>
+            <p>Orders are recorded here. No payment is collected.</p>
           </div>
         </div>
       </div>

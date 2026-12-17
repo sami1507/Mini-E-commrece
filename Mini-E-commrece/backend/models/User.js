@@ -30,7 +30,7 @@ const userSchema = new mongoose.Schema({
   },
   avatar: {
     type: String,
-    default: 'https://ui-avatars.com/api/?background=4F46E5&color=fff&name='
+    default: ''
   },
   createdAt: {
     type: Date,
@@ -53,13 +53,5 @@ userSchema.pre('save', async function(next) {
 userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
-
-// Set default avatar with user name
-userSchema.pre('save', function(next) {
-  if (this.isNew && this.avatar.endsWith('name=')) {
-    this.avatar = `https://ui-avatars.com/api/?background=4F46E5&color=fff&name=${encodeURIComponent(this.name)}`;
-  }
-  next();
-});
 
 module.exports = mongoose.model('User', userSchema);

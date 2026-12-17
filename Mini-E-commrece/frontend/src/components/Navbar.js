@@ -60,7 +60,7 @@ const Navbar = () => {
               </Link>
 
               <div className="nav-user">
-                <img src={user?.avatar} alt={user?.name} className="user-avatar" />
+                <span className="user-avatar" aria-hidden="true">{Array.from(user.name.trim())[0]?.toUpperCase()}</span>
                 <span className="user-name">{user?.name}</span>
               </div>
 

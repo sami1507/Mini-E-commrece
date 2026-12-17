@@ -18,7 +18,7 @@ app.use(express.urlencoded({ extended: true }));
 // CORS middleware
 app.use(cors({
   origin: process.env.NODE_ENV === 'production' 
-    ? 'https://yourdomain.com' 
+    ? (process.env.FRONTEND_ORIGIN || false)
     : 'http://localhost:3000',
   credentials: true
 }));
@@ -26,6 +26,7 @@ app.use(cors({
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/products', require('./routes/products'));
+app.use('/api/orders', require('./routes/orders'));
 
 // Welcome route
 app.get('/', (req, res) => {

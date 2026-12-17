@@ -12,15 +12,12 @@ export const useCart = () => {
 };
 
 export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState([]);
-
-  // Load cart from localStorage on mount
-  useEffect(() => {
-    const savedCart = localStorage.getItem('cart');
-    if (savedCart) {
-      setCartItems(JSON.parse(savedCart));
-    }
-  }, []);
+  const [cartItems, setCartItems] = useState(() => {
+    try {
+      const items = JSON.parse(localStorage.getItem('cart') || '[]');
+      return Array.isArray(items) ? items : [];
+    } catch { return []; }
+  });
 
   // Save cart to localStorage whenever it changes
   useEffect(() => {
